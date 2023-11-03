@@ -16,6 +16,7 @@ compile_commands.json
 build/*
 build*
 !.github/workflows/build.yaml
+!build-self-hosted.yaml
 generated
 
 # Python stuff

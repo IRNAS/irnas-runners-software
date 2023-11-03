@@ -1,0 +1,17 @@
+services:
+  runner:
+    image: github_runner:latest
+    restart: always
+    environment:
+      - REPO=<org/repo>
+      - ACCESS_TOKEN=<token>
+    deploy:
+      mode: replicated
+      replicas: 4
+      resources:
+        limits:
+          cpus: '6'
+          memory: 4000M
+        reservations:
+          cpus: '4'
+          memory: 2000M
