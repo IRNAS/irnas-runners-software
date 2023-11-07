@@ -1,17 +1,16 @@
-# Github Actions Runner on self hosted machine
+# Github Actions Runner on self-hosted machine
 
-The goal of this repository is to provide a guide on how to setup a self hosted GitHub Actions runner on a self hosted machine. This is useful in cases where the GitHub Actions runner is required to run on a machine that is not connected to the internet, or when the workloads are too large to be run on the GitHub hosted runners.
+The goal of this repository is to provide a guide on how to setup a self-hosted GitHub Actions runner on a self-hosted machine. This is useful in cases where the GitHub Actions runner is required to run on a machine that is not connected to the internet, or when the workloads are too large to be run on the GitHub hosted runners.
 
 As of currently, we have found two efficient ways to go about this:
 
 1. Self-hosted runners using docker compose and persistent storage - [self-hosted-docker-compose](./self-hosted-docker-compose/README.md)
-2. Self hosted using kubernetes, helm and ephemeral runners - [self-hosted-kubernoodles](./self-hosted-kubernoodles/README.md)
+2. Self-hosted using kubernetes, helm and ephemeral runners - [self-hosted-kubernoodles](./self-hosted-kubernoodles/README.md)
 
 ## Docker compose vs. Kubernoodles comparison
 
 | | Docker Compose | Kubernoodles |
 | :--- | :--- | :--- |
-| Description | | |
 | **Setup** | Easy to setup | Harder to setup, requires some knowledge of kubernetes, pods and helm configurations |
 | **Performance** | Very performant on a powerful machine, requires a powerful machine to make the most of it | -\|\|- | 
 | **Storage options** | Persistent storage inside docker containers. Always-on docker containers require a lot of storage space - several NCS versions can be installed at the same time (size for one is ~7.2GB of virtual memory | No persistent storage, mitigating some of the vulnerabilities, reducing storage requirements |
@@ -36,7 +35,7 @@ The [existing build action](https://github.com/IRNAS/irnas-zephyr-template/blob/
 - Persistent docker containers appear to be the way to go forward, as the build times are drastically reduced.
 - Persistent docker containers pose a challenge in terms of storage requirements, as the containers are always on and require a lot of storage space. The idea is to periodically clear the containers when a certain number of NCS versions is installed.
 - In regards to security, both methods seem to be equally secure, as they both run on our local server.
-- We see better performance on self hosted docker containers as opposed to ephemeral kubernetes runners. 
+- We see better performance on self-hosted docker containers as opposed to ephemeral kubernetes runners. 
 - The benefit of auto-scaling kubernetes runners would show in cases where many developers are simultaneously pushing new builds to the GitHub repository frequently, waiting for the runners to be free and start processing the actions.
 
 ## Future work
