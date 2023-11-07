@@ -46,6 +46,15 @@ jobs:
           ref: main
           path: project
 
+      - name: Install and cache apt packages
+        if: contains(runner.name, 'Github Action')
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: gcc-multilib
+          # Update this manually when changing the packages above, increment
+          # only minor version to keep APT caches separate.
+          version: 1.0
+
       - name: Retrieve cache
         # The retrieve cache job will run only, if the host is not a self-hosted runner.
         # GitHub hosted runners begin with 'Github Action'
@@ -70,7 +79,6 @@ jobs:
             ${{ runner.os }}-build-${{ env.cache-name }}-${{
             hashFiles('project/west.yml') }}
           restore-keys: ${{ runner.os }}-build-${{ env.cache-name }}-
-          #lookup-only: true
 
       - name: Set up Python
         uses: actions/setup-python@v4
@@ -86,7 +94,7 @@ jobs:
         run: make install-dep
 
       - name: Pre-build clean
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !contains(runner.name, 'Github Action') }}
         run: rm -rf ${{ github.workspace }}/.west
 
       - name: Setup project
@@ -117,5 +125,5 @@ jobs:
           path: project/artefacts/*
 
       - name: Post-build clean
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !contains(runner.name, 'Github Action') }}
         run: rm -rf ${{ github.workspace }}/.west
