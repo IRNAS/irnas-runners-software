@@ -1,6 +1,8 @@
 services:
   runner:
     image: github_runner:latest
+    volumes:
+      - east_storage:/home/docker/.local/share/east
     restart: always
     environment:
       - REPO=<org/repo>
@@ -15,3 +17,6 @@ services:
         reservations:
           cpus: '4'
           memory: 2000M
+
+volumes:
+  east_storage:
