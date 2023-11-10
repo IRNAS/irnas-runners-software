@@ -49,7 +49,7 @@ The overarching system architecture can be observed in the diagram below:
 2. The `east twister` command is used to build and flash the test firmware. The command includes options for remote flashing using the `JLinkRemoteServer`, which happens in step 3. An example twister command would look like this:
 
 ```bash
-east twister -p nrf52840dk_nrf52840 -T tests --device-testing --device-serial-pty "./twister_pty.py --host 192.168.76.247 --port 7777" --west-runner=jlink --west-flash="--tool-opt=ip 192.168.76.247:7778"
+east twister -p nrf52840dk_nrf52840 -T tests --device-testing --device-serial-pty="./twister_pty.py --host 192.168.76.247 --port 7777" --west-runner=jlink --west-flash="--tool-opt=ip 192.168.76.247:7778"
 ```
 
 Let's break the command down:

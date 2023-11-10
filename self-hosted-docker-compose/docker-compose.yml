@@ -1,6 +1,6 @@
 services:
   runner:
-    image: github_runner:latest
+    build: .
     volumes:
       - east_storage:/home/docker/.local/share/east
     restart: always

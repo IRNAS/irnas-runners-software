@@ -25,6 +25,14 @@ RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
 # install some additional dependencies
 RUN chown -R docker ~docker && /home/docker/actions-runner/bin/installdependencies.sh
 
+# Copy the twister_pty script
+COPY twister_pty.py /home/docker/twister_pty.py
+COPY request_resource.sh /home/docker/request_resource.sh
+COPY requirements.txt /home/docker/requirements.txt
+
+# Install the python dependencies
+RUN pip3 install -r /home/docker/requirements.txt
+
 # copy over the start.sh script
 COPY start.sh start.sh
 
