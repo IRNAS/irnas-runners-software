@@ -12,7 +12,7 @@ RUN apt-get update -y && apt-get upgrade -y && useradd -m docker
 ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get install -y --no-install-recommends \
-    sudo curl jq build-essential libssl-dev libffi-dev python3 python3-venv python3-dev python3-pip lsb-release git gcc-multilib
+    sudo curl jq build-essential libssl-dev libffi-dev python3 python3-venv python3-dev python3-pip lsb-release git gcc-multilib lcov
 
 # cd into the user directory, download and unzip the github actions runner
 RUN cd /home/docker && mkdir actions-runner && cd actions-runner \

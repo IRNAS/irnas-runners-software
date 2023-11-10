@@ -125,5 +125,7 @@ jobs:
           path: project/artefacts/*
 
       - name: Post-build clean
-        if: ${{ !contains(runner.name, 'Github Action') }}
+        # Only for self hosted runners
+        # Makes sure east init does not fail in the project setup
+        if: ${{ always() && !contains(runner.name, 'Github Action') }}
         run: rm -rf ${{ github.workspace }}/.west
