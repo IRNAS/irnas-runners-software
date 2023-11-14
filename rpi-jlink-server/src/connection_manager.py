@@ -31,7 +31,9 @@ class ConnectionManager():
             return "Resource busy", 503
 
     def release_resource(self, source):
-        if self.source == source:
+        if not self.resource_busy:
+            return "Resource not busy", 200
+        elif self.source == source:
             self.set_resource_busy(False)
             self.source = ""
 
@@ -45,7 +47,7 @@ class ConnectionManager():
         """Method to take care of automatic resource release in case of a timeout."""
 
         while True:
-            if self.resource_busy_time:
+            if self.resource_busy_time is not None:
                 if time.time() - self.resource_busy_time > self.resource_timeout:
                     self.source = ""
                     self.resource_busy_time = None

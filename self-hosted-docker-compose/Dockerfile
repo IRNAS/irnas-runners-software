@@ -12,15 +12,23 @@ RUN apt-get update -y && apt-get upgrade -y && useradd -m docker
 ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get install -y --no-install-recommends \
-    sudo curl jq build-essential libssl-dev libffi-dev python3 python3-venv python3-dev python3-pip lsb-release git gcc-multilib lcov
+    sudo curl jq build-essential libssl-dev libffi-dev python3 python3-venv python3-dev python3-pip lsb-release git gcc-multilib lcov wget \
+    udev libxrender1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-xfixes0 libxcb-sync1 libxcb-shm0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 \
+    libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libxext6 libx11-xcb1 libsm6 libice6 libglib2.0-0 \
+    && apt-get clean \
+    && apt-get -y autoremove \
+    && rm -rf /var/lib/apt/lists/*
 
 # cd into the user directory, download and unzip the github actions runner
 RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
     && curl -O -L https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz \
-    && tar xzf ./actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz \
-    && apt-get clean \
-    && apt-get -y autoremove \
-    && rm -rf /var/lib/apt/lists/*
+    && tar xzf ./actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz 
+
+
+# Install JLinkExe - Required to run remote Twister tests - version 766d is tested and confirmed to work
+RUN wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_x86_64.deb \
+    && dpkg -i --force-overwrite JLink_Linux_V766d_x86_64.deb \
+    && rm JLink_Linux_V766d_x86_64.deb
 
 # install some additional dependencies
 RUN chown -R docker ~docker && /home/docker/actions-runner/bin/installdependencies.sh
@@ -28,10 +36,6 @@ RUN chown -R docker ~docker && /home/docker/actions-runner/bin/installdependenci
 # Copy the twister_pty script
 COPY twister_pty.py /home/docker/twister_pty.py
 COPY request_resource.sh /home/docker/request_resource.sh
-COPY requirements.txt /home/docker/requirements.txt
-
-# Install the python dependencies
-RUN pip3 install -r /home/docker/requirements.txt
 
 # copy over the start.sh script
 COPY start.sh start.sh

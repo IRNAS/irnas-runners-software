@@ -1,15 +1,17 @@
 services:
   runner:
-    build: .
+    image: github-runner:latest
     volumes:
       - east_storage:/home/docker/.local/share/east
+    # This setting allows docker to use the host network and connected to the RPis, provided they are connected to the same network
+    network_mode: host
     restart: always
     environment:
-      - REPO=<org/repo>
-      - ACCESS_TOKEN=<token>
+      - REPO=${REPO}
+      - ACCESS_TOKEN=${ACCESS_TOKEN}
     deploy:
       mode: replicated
-      replicas: 4
+      replicas: 2
       resources:
         limits:
           cpus: '6'

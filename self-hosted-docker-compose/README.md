@@ -10,5 +10,6 @@
 1. Create a read-only github token with the `repo` scope and `read:org` permissions.
 2. Modify the `docker-compose.yml` file and set the `REPO=<your_organization>` and `ACCESS_TOKEN=<your_token>` environment variables.
 3. Build the docker image using the provided Dockerfile: `docker build -t github-runner .`
-4. Start the container using the provided docker-compose file: `docker compose up`
-5. You should see the runner available the `Settings -> Actions -> Runners` section of your GitHub repository.
+4. Create a `.env` file and set the `REPO` and `ACCESS_TOKEN` variables. These are used by the `docker-compose.yml` file.
+5. Start the container using the provided docker-compose file: `docker compose up`
+6. You should see the runner available the `Settings -> Actions -> Runners` section of your GitHub repository.

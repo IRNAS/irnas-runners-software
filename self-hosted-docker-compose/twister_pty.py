@@ -2,9 +2,8 @@
 # A script used by twister to run the pseudoterminal
 # The script opens a telnet connection to the specified IP and PORT and prints the output to the terminal
 
-import asyncio
 import argparse
-import telnetlib3
+import telnetlib
 
 parser = argparse.ArgumentParser(description="Read telnet output")
 parser.add_argument("--host", help="Host to connect to")
@@ -14,31 +13,24 @@ args = parser.parse_args()
 HOST = args.host
 PORT = args.port
 
-async def read_telnet_output():
-    reader = None
-    writer = None
+def read_telnet_output():
 
     try:
-        # Connect to the telnet host
-        reader, writer = await telnetlib3.open_connection(HOST, PORT)
-
-        if reader and writer:
-            print(f"Connected to {HOST}:{PORT}")
-        
-        if reader:
-            # Read the output until the connection is closed
-            async for line in reader:
-                print(line)
-        
-    except ConnectionRefusedError:
-        print(f"Connection refused: Unable to connect to {HOST}:{PORT}")
-        
+        with telnetlib.Telnet(HOST, PORT) as tn:
+            while True:
+                line = tn.read_until(b'PROJECT EXECUTION SUCCESSFUL')
+                print(line.decode("utf-8"))
+                if b'PROJECT EXECUTION SUCCESSFUL'in line:
+                    print(f"Tests finished running. Exiting!")
+                    return 0
+                    
     except Exception as e:
-        print(f"An error occurred: {str(e)}")
+        print(f"An exception occurred when reading telnet output: {e}")
         
-    finally:
-        if writer:
-            writer.close()
 
 # Run the event loop and call the function to start reading the telnet output
-asyncio.run(read_telnet_output())
+if __name__ == "__main__":
+    if not HOST or not PORT:
+        print("Please specify a host and port")
+        exit()
+    read_telnet_output()

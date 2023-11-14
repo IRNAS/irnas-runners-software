@@ -1,4 +1,4 @@
-name: Twister Self Hosted
+name: Twister Self Hosted - Run Tests on RPi
 
 on:
   pull_request:
@@ -8,6 +8,7 @@ on:
 
 env:
   GIT_CREDENTIALS: ${{ secrets.GIT_CREDENTIALS }}
+  RPI_IP: ${{ secrets.RPI_IP }}
 
 jobs:
   twister-build:
@@ -87,6 +88,10 @@ jobs:
       - name: Setup project
         run: make project-setup
 
+      - name: Request resource
+        # The request_resource script takes the following arguments: timeout, retry_interval, url
+        run: $HOME/request_resource.sh 600 10 http://$RPI_IP:7779/request-resource/${{ runner.name }}
+
       - name: Run tests
         run: make test-remote
 
@@ -112,12 +117,9 @@ jobs:
             project/twister-out/twister.xml
             project/twister-out/twister.log
 
-      - name: Upload Coverage Report
-        uses: actions/upload-artifact@v3
-        with:
-          name: coverage-report
-          path: |
-            project/twister-out/coverage.info
+      - name: Release semaphore
+        if: always()
+        run: $HOME/request_resource.sh 600 10 http://$RPI_IP:7779/release-resource/${{ runner.name }}
 
       - name: Post-build clean
         # Only for self hosted runners
@@ -152,27 +154,3 @@ jobs:
           check_name: Unit Test Results
           files: test-report/twister.xml
           comment_mode: off
-
-  coverage-report:
-    name: "Publish Coverage Report"
-    needs: twister-build
-    # NOTE: This action is not compatible with "workflow_dispatch" event, so
-    # it's not possible to run it manually.
-    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
-    # Proper permissions are needed to create comments on PRs
-    permissions:
-      issues: write
-      pull-requests: write
-    runs-on: self-hosted
-
-    steps:          
-      - name: Download Artefacts
-        uses: actions/download-artifact@v3
-        with:
-          name: coverage-report
-          path: coverage-report
-
-      - name: Publish Coverage Report
-        uses: romeovs/lcov-reporter-action@4cf015aa4afa87b78238301f1e3dc140ea0e1ec6
-        with:
-          lcov-file: ./coverage-report/coverage.info

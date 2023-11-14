@@ -74,3 +74,25 @@ east twister \
 The `JLinkRemoteServer` is the core part of this architecture, as it allows for devices to be flashed remotely. The setup has been configured and verified working with the help of the [blog post](https://blog.golioth.io/remote-zephyr-development-using-segger-tunnel-and-a-raspberry-pi/).
 
 The server runs on the Raspberry Pi and waits for the command, which is ussed by the remote host. It then flashes and optionally runs the code on the target device.
+
+
+## Actions
+
+### Twister RPi Self Hosted
+
+This action will build the test firmware and flash it to a remote Raspberry Pi using the JLinkRemoteServer. It will collect the test results and publish them.
+
+The action requires the following GitHub secrets to be set:
+
+- RPI_IP - IP address of the Raspberry Pi running the JLinkRemoteServer
+
+The following make command must be added to the projects `makefile`:
+
+```bash
+test-remote:
+    east twister -T tests -p nrf52840dk_nrf52840 --device-testing --device-serial-pty="/home/docker/twister_pty.py --host ${RPI_IP} --port 7777" --west-runner=jlink --west-flash="--tool-opt=ip ${RPI_IP}:7778"
+```
+
+**IMPORTANT: The `testcase.yaml` needs to be modified to include the `- CONFIG_NULL_POINTER_EXCEPTION_DETECTION_NONE=y` `extra_configs` option.**
+
+This flag fixes the tests taking a minute longer, due to a timeout. [This related issue](https://github.com/zephyrproject-rtos/zephyr/issues/39216) describes the problem.
