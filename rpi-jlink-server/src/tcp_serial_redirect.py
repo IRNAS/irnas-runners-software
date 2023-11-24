@@ -6,6 +6,9 @@
 #
 # SPDX-License-Identifier:    BSD-3-Clause
 
+# Note this is a 1:1 copy of the source available [here](https://github.com/pyserial/pyserial/blob/master/examples/tcp_serial_redirect.py)
+# This script must be improved in the future to support RTT debugging. The API MUST remain technology agnostic.
+
 import sys
 import socket
 import serial

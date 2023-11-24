@@ -13,3 +13,7 @@
 4. Create a `.env` file and set the `REPO` and `ACCESS_TOKEN` variables. These are used by the `docker-compose.yml` file.
 5. Start the container using the provided docker-compose file: `docker compose up`
 6. You should see the runner available the `Settings -> Actions -> Runners` section of your GitHub repository.
+
+## Actions
+
+The actions have been modified to run on self-hosted runners, otherwise they remain unchanged. Some steps have been added and/or removed to support the self-hosted runner environment. These actions can be used on GitHub hosted runners by changing the `runs-on:` property in the `*.yml` file.

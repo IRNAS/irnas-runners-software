@@ -1,3 +1,18 @@
+"""A simple connection manager to handle resource requests and releases.
+
+A resource is considered busy if it is currently being used by a client.
+A resource is considered available if it is not being used by a client and the resource is not busy.
+
+A resource in our case is the access to the JLinkRemoteServer running the Twister tests.
+
+The client must send a POST request to the server to request the resource:
+`curl -X POST http://<server-ip>:7779/request-resource/<deviceId>`
+
+The client must send a POST request to the server to release the resource:
+`curl -X POST http://<server-ip>:7779/release-resource/<deviceId`
+
+This endpoint will be called from the GitHub actions workflow to flash the board, run the tests and gather the results.
+"""
 import time
 from flask import Flask
 from threading import Thread
