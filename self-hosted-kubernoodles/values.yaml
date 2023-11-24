@@ -1,0 +1,22 @@
+## minRunners is the min number of runners the auto scaling runner set will scale down to.
+minRunners: 1
+## maxRunners is the max number of runners the auto scaling runner set will scale up to.
+maxRunners: 10
+
+# These runners test and attach themselves to this repo
+# ** change this to what you really want **
+githubConfigUrl: "https://github.com/<ORG>/<REPO>"
+
+githubConfigSecret:
+  github_token: "<token>"
+
+template:
+  spec:
+    containers:
+    - name: runner
+      image: <docker_username>/github_runner:latest
+      resources:
+        limits:
+          cpu: "6"
+        requests:
+          cpu: "4"
