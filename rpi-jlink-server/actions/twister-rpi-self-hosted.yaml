@@ -3,6 +3,9 @@ name: Twister Self Hosted - Run Tests on RPi
 on:
   pull_request:
     types: [opened, reopened, synchronize]
+  push:
+   branches:
+     - "main"
 
   workflow_dispatch:
 
@@ -13,9 +16,6 @@ env:
 jobs:
   twister-build:
     name: "Run Unit Tests"
-    # This version is a must, twister otherwise fails (some Python library
-    # depends on a specific version of libffi that is not present in the
-    # toolchain provided by nordic's toolchain manager).
     runs-on: self-hosted
     defaults:
       run:
@@ -117,7 +117,8 @@ jobs:
             project/twister-out/twister.xml
             project/twister-out/twister.log
 
-      - name: Release semaphore
+      - name: Release resource
+        # Always release the resource so other clients can claim it
         if: always()
         run: $HOME/request_resource.sh 600 10 http://$RPI_IP:7779/release-resource/${{ runner.name }}
 

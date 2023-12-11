@@ -23,17 +23,9 @@ On the Raspberry Pi you will require the following:
 - Installed JLinkExe
 - Connected any JLink device to the Raspberry Pi via USB
 
-The first thing you will need to do is clone this repository to the Raspberry Pi with `git clone https://github.com/IRNAS/irnas-runners-software.git`.
-
-For easy installation of the software run the included `install.sh` script. The script will install the JLinkExe and required Python packages.
-
-To launch all three software components on the Raspberry Pi run the `main.py` script. The script will launch the `JLinkRemoteServer`, `tcp_serial_redirect.py` and `connection_manager.py` in the background.
-
-The applications will listen on these ports:
-
-- `tcp_serial_redirect.py` - port 7777
-- `JLinkRemoteServer` - port 7778
-- `connection_manager.py` - port 7779
+1. Clone this repository to the Raspberry Pi with `git clone https://github.com/IRNAS/irnas-runners-software.git`.
+2. Run the `install.sh` script.
+3. Run the `main.py` script.
 
 The [GitHub Action Workflow](#twister-rpi-self-hosted) will make requests to the `connection_manager.py` API, flash the device and run tests on it. It will then release the resource, so other runners can use it.
 
@@ -47,7 +39,7 @@ The overarching system architecture can be observed in the diagram below:
 
 ![System Architecture](./images/irnas-runners-architecture.png)
 
-1. The GitHub Action Workflow sends a `http POST` to the `/request-resource/<deviceId>` endpoint. The response dictates the branching of the workflow. If the response is `200 OK` the runner has reserved the resource for itself, meaning all other runners will have to wait. If the response is `503 Service Unavailable` the action runner will try to send the request again periodically, until it either times out, or success is received. The `request_resource.sh` script takes care of all that and should be called from the Workflow as such:
+1. The GitHub Action Workflow sends a `http POST` to the `/request-resource/<deviceId>` endpoint. The `deviceId` is arbitrary, and has been set to the Runner name. It is used to identify which client is requesting/releasing the endpoint. The response of the endpoint dictates the branching of the workflow. If the response is `200 OK` the runner has reserved the resource for itself, meaning all other runners will have to wait. If the response is `503 Service Unavailable` the action runner will try to send the request again periodically, until it either times out, or success is received. The `request_resource.sh` script takes care of all that and should be called from the Workflow as such:
 
 ```bash
 ./request_resource.sh <timeout_seconds> <interval_seconds> <request_url>
