@@ -13,7 +13,7 @@ RANDOM_ID=$(head /dev/urandom | tr -dc a-z0-9 | head -c 6 ; echo '')
 
 cd /home/docker/actions-runner
 
-./config.sh --unintended --url https://github.com/${REPO} --token ${REG_TOKEN} --name self-hosted-${RANDOM_ID} --disableupdate
+./config.sh --unattended --url https://github.com/${ORG} --token ${REG_TOKEN} --name self-hosted-${RANDOM_ID} --disableupdate
 
 cleanup() {
     echo "Removing runner..."
