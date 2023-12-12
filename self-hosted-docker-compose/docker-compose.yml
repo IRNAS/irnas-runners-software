@@ -7,7 +7,7 @@ services:
     network_mode: host
     restart: always
     environment:
-      - REPO=${REPO}
+      - ORG=${ORG}
       - ACCESS_TOKEN=${ACCESS_TOKEN}
     deploy:
       mode: replicated
