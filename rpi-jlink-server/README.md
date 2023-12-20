@@ -63,4 +63,4 @@ east twister \
 
 The `JLinkRemoteServer` is the core part of this architecture, as it allows for devices to be flashed remotely. The setup has been configured and verified working with the help of the [blog post](https://blog.golioth.io/remote-zephyr-development-using-segger-tunnel-and-a-raspberry-pi/).
 
-The server runs on the Raspberry Pi and waits for the command, which is ussed by the remote host. It then flashes and optionally runs the code on the target device.
+The server runs on the Raspberry Pi and waits for the command, which is used by the remote host. It then flashes and optionally runs the code on the target device.
