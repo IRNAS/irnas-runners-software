@@ -1,4 +1,4 @@
-# Kubernoodles
+# Kubernoodles Research
 
 NOTE: The following document has been written with the help of a [blog](https://some-natalie.dev/blog/kubernoodles-pt-1/) published by the creator of [kobernoodles](https://github.com/some-natalie/kubernoodles).
 
