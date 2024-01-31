@@ -7,22 +7,21 @@ FROM ubuntu:20.04
 # Set the github runner version
 ARG RUNNER_VERSION="2.311.0"
 
-# Update the base packages and add a non-sudo user
-RUN apt-get update -y && apt-get upgrade -y && useradd -m docker
-
-# Install python and the packages the your code depends on along with jq so we can parse JSON
-# Add additional packages as necessary
+# Make apt require zero interaction
 ARG DEBIAN_FRONTEND=noninteractive
 
+# Update the base packages
+RUN apt-get update -y && apt-get upgrade -y
+
 # Install packages reqired to add LLVM repositories
-RUN apt-get install -y --no-install-recommends \
-    sudo wget software-properties-common
+RUN apt-get install -y  -V wget software-properties-common
 
 # Add LLVM repositories
-RUN wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
-RUN sudo add-apt-repository "deb http://apt.llvm.org/focal/ llvm-toolchain-focal-16 main"
-RUN sudo apt-get update
+RUN wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+RUN add-apt-repository "deb http://apt.llvm.org/focal/ llvm-toolchain-focal-16 main"
+RUN apt-get update -y && apt-get upgrade -y
 
+# Install all required tooling for the Github actions
 RUN apt-get install -y --no-install-recommends \
     curl jq build-essential libssl-dev libffi-dev python3 python3-venv python3-dev python3-pip lsb-release git gcc-multilib lcov \
     udev libxrender1 libxcb-render-util0 libxcb-shape0 libxcb-randr0 libxcb-xfixes0 libxcb-sync1 libxcb-shm0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 \
@@ -36,6 +35,9 @@ RUN apt-get install -y --no-install-recommends \
 RUN ln -s /usr/bin/clang-tidy-16 /usr/bin/clang-tidy
 RUN ln -s /usr/bin/clang-16 /usr/bin/clang
 
+# Create a new user
+RUN useradd -m docker
+ 
 # cd into the user directory, download and unzip the github actions runner
 RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
     && curl -O -L https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz \

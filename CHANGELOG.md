@@ -6,9 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Changed
+
+-   Number of GitHub runners in docker-compose from 2 to 8.
+
 ### Fix
 
 -   Instruction in the docker compose readme.
+-   Cleanup Dockerfile.
 
 ## [0.1.0] - 2023-12-20
 
