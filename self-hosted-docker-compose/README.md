@@ -10,9 +10,18 @@
 1. Ask the admin of your organization to create a Organization wide token with `admin:org` permissions.
 2. Modify the `docker-compose.yml` file and set the `ORG=<your_organization>` and `ACCESS_TOKEN=<your_token>` environment variables.
 3. Build the docker image using the provided Dockerfile: `docker build -t github-runner .`
-4. Create a `.env` file and set the `ORG` and `ACCESS_TOKEN` variables. These are used by the `docker-compose.yml` file.
-5. Start the container using the provided docker-compose file: `docker compose up`
-6. You should see the runner available the `Settings -> Actions -> Runners` section of your GitHub repository.
+4. Start the container using the provided docker-compose file: `docker compose up -d`.
+5. You should see the runner available the `Settings -> Actions -> Runners` section of your GitHub repository.
+
+## Troubleshooting
+
+If runners don't appear online (green circle with `idle` label) there are few things that might went wrong:
+* The runners failed to register for some reason. Stop the runners with `docker compose down` and start them again with `docker compose up` (without `-d` flag to see logs).
+* The provided Organization wide token was wrong. You can check for this if you manually run below command in the shell (same one is used in the start.sh script):
+```bash
+curl -X POST -H "Authorization: token ${ACCESS_TOKEN}" -H "Accept: application/vnd.github+json" https://api.github.com/orgs/${ORG}/actions/runners/registration-token
+```
+
 
 ## Actions
 
