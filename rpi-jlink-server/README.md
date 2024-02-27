@@ -15,8 +15,11 @@ On the Raspberry Pi you will require the following:
 - Connected any JLink device to the Raspberry Pi via USB
 
 1. Clone this repository to the Raspberry Pi with `git clone https://github.com/IRNAS/irnas-runners-software.git`.
-2. Run the `install.sh` script.
-3. Run the `main.py` script.
+2. Connect your device under test (DUT) and power it on.
+3. Determine which serial port the device prints logs to. This is usually `/dev/ttyACM*` or `/dev/ttyUSB*`. Use `minicom` to open and see the serial output.
+4. Run the install script and provide the device: `sudo ./install.sh /dev/ttyXXXX`. SUDO permissions are required!
+
+Everything will be set up using UDEV rules and systemctl - this means that the server will start on every boot.
 
 The [GitHub Action Workflow](#twister-rpi-self-hosted) will make requests to the `connection_manager.py` API, flash the device and run tests on it. It will then release the resource, so other runners can use it.
 
