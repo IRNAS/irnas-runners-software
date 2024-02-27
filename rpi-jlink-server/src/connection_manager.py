@@ -85,3 +85,4 @@ def release_resource(source):
     # Only the current holder can release the resource
     response, code = conn_manager.release_resource(source)
     return {"response": response}, code
+

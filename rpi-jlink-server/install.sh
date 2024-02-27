@@ -21,3 +21,8 @@ echo "Follow the steps in the docs/zerotier.md to configure ZeroTier One"
 # Install python requirements
 echo "Installing python requirements"
 pip3 install -r requirements.txt
+
+# Set up service
+./service.sh
+
+
