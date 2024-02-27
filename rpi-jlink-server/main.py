@@ -13,7 +13,7 @@ parser.add_argument(
 parser.add_argument(
     "--device-serial",
     help="Serial port of the connected device",
-    default="/dev/ttyACM1",
+    default="/dev/DUT",
 )
 parser.add_argument("--baud", help="Baud rate of the connected device", default=115200)
 args = parser.parse_args()
