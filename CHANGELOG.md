@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Added
+
+-   Automatic creation of systemctl service for the server.
+-   Automatic udev rules creation so that the connected device is always available under `/dev/DUT`.
+
 ## [0.1.1] - 2024-01-31
 
 ### Changed
