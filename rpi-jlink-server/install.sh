@@ -12,15 +12,30 @@ fi
 
 DEVICE=$1
 
-# Install J-LINK
-wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_arm64.deb
-sudo dpkg -i JLink_Linux_V766d_arm64.deb
-rm JLink_Linux_V766d_arm64.deb
+# Check system architecture
+ARCHITECTURE=$(uname -m)
+echo "System architecture detected: $ARCHITECTURE"
 
-# install nrf command line tools
-wget https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/desktop-software/nrf-command-line-tools/sw/versions-10-x-x/10-24-0/nrf-command-line-tools_10.24.0_arm64.deb
-sudo dpkg -i nrf-command-line-tools_10.24.0_arm64.deb
-rm nrf-command-line-tools_10.24.0_arm64.deb
+# Install nrfjprog
+if [ "$ARCHITECTURE" == "armv7l" ]; then
+    wget https://www.nordicsemi.com/-/media/Software-and-other-downloads/Desktop-software/nRF-command-line-tools/sw/Versions-10-x-x/10-16-0/nrf-command-line-tools_10.16.0_armhf.deb
+    sudo dpkg -i nrf-command-line-tools_10.16.0_armhf.deb
+    rm nrf-command-line-tools_10.16.0_armhf.deb
+    # Install J-LINK
+    wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_arm.deb
+    sudo dpkg -i JLink_Linux_V766d_arm.deb
+    rm JLink_Linux_V766d_arm.deb
+fi
+
+if [ "$ARCHITECTURE" == "aarch64" ]; then
+    wget https://www.nordicsemi.com/-/media/Software-and-other-downloads/Desktop-software/nRF-command-line-tools/sw/Versions-10-x-x/10-16-0/nrf-command-line-tools_10.16.0_arm64.deb
+    sudo dpkg -i nrf-command-line-tools_10.16.0_arm64.deb
+    rm nrf-command-line-tools_10.16.0_arm64.deb
+    # Install 64 bit JLink
+    wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_arm64.deb
+    sudo dpkg -i JLink_Linux_V766d_arm64.deb
+    rm JLink_Linux_V766d_arm64.deb
+fi
 
 # Install ZeroTier One
 echo "Installing ZeroTier One"
