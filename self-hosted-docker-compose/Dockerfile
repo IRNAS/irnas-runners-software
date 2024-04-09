@@ -5,7 +5,7 @@
 FROM ubuntu:20.04
 
 # Set the github runner version
-ARG RUNNER_VERSION="2.311.0"
+ARG RUNNER_VERSION="2.315.0"
 
 # Make apt require zero interaction
 ARG DEBIAN_FRONTEND=noninteractive
