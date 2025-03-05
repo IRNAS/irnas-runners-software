@@ -1,0 +1,18 @@
+[Unit]
+Description={{Description}}
+After=network.target
+
+[Service]
+ExecStart={{RunnerRoot}}/runsvc.sh
+User={{User}}
+WorkingDirectory={{RunnerRoot}}
+KillMode=process
+KillSignal=SIGTERM
+TimeoutStopSec=5min
+# Limit service to a maximum of 400 MB of RAM.
+MemoryMax=400M
+# Allow service up to 5% of total cpu time.
+CPUQuota=5%
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,225 @@
+#!/bin/bash
+
+set -e # Exit immediately if a command exits with a non-zero status
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
+
+# Hardcoded settings
+RUNNER_VERSION="2.322.0"
+RUNNER_PREFIX="self-hosted-runner-"
+RUNNER_DIR_PREFIX="${SCRIPT_DIR}"/actions-runner-
+RUNNER_LABELS="self-hosted-systemd"
+
+# ANSI color codes
+RED="\e[31m"
+GREEN="\e[32m"
+YELLOW="\e[33m"
+BLUE="\e[34m"
+RESET="\e[0m"
+
+# Set a custom service template so that the maximum RAM and CPU usage can be specified.
+# The set variable is used by the svc.sh script.
+export GITHUB_ACTIONS_RUNNER_SERVICE_TEMPLATE=${SCRIPT_DIR}/custom.actions.runner.service.template
+
+HELP=$(
+    cat <<-END
+${YELLOW}[USAGE]${RESET} $0 <command> [arguments]
+Commands:
+  start <ORG> <ACCESS_TOKEN> <NUM_RUNNERS>  - Start the specified number of runners.
+        Mandatory args:
+          - ORG:          GitHub organization name.
+          - ACCESS_TOKEN: Organization wide token made by organization admin,
+                          with 'admin:org' permissions.
+          - NUM_RUNNERS:  Number of runners to start.
+
+  stop                                      - Stop and remove all active runners.
+  logs                                      - Show logs for all active runners.
+  status                                    - Show service status for all active runners.
+END
+
+)
+
+type curl >/dev/null 2>&1 || {
+    echo -e "${RED}[ERROR]${RESET} curl is not installed."
+    exit 1
+}
+type jq >/dev/null 2>&1 || {
+    echo -e "${RED}[ERROR]${RESET} jq is not installed."
+    exit 1
+}
+
+get_num_active_runners() {
+    find "${SCRIPT_DIR}"/actions-runner-* 2>/dev/null | wc -l
+}
+
+start_runners() {
+    if [ "$#" -ne 3 ]; then
+        echo -e "${RED}[ERROR]${RESET} start command was not given correct number of arguments."
+        echo ""
+        echo -e "${HELP}"
+        exit 1
+    fi
+
+    local org=$1
+    local access_token=$2
+    local num_runners=$3
+
+    echo -e "${BLUE}[INFO]${RESET} Fetching registration token..."
+    REG_TOKEN=$(curl -s -X POST \
+        -H "Authorization: token ${access_token}" \
+        -H "Accept: application/vnd.github+json" \
+        https://api.github.com/orgs/"${org}"/actions/runners/registration-token |
+        jq .token --raw-output)
+
+    if [ "$REG_TOKEN" == "null" ] || [ -z "$REG_TOKEN" ]; then
+        echo -e "${RED}[ERROR]${RESET} Failed to fetch registration token. Check your ACCESS_TOKEN."
+        exit 1
+    fi
+
+    echo -e "${GREEN}[SUCCESS]${RESET} Successfully retrieved registration token. \
+        Setting up ${num_runners} runners..."
+
+    cd "${SCRIPT_DIR}"
+
+    RUNNER_TARBALL="runner-linux-x64.tar.gz"
+    echo -e "${BLUE}[INFO]${RESET} Downloading GitHub Actions runner version ${RUNNER_VERSION}..."
+    curl -o $RUNNER_TARBALL -L https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz
+
+    # Create runner directories and extract software
+    for i in $(seq 1 "${num_runners}"); do
+        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
+        mkdir -p "${RUNNER_DIR}"
+        tar xzf $RUNNER_TARBALL -C "${RUNNER_DIR}"
+        echo -e "${BLUE}[INFO]${RESET} Created actions-runner-$i folder"
+    done
+
+    rm $RUNNER_TARBALL
+
+    echo -e "${BLUE}[INFO]${RESET} Configuring and starting runners..."
+    # Configure and start runners
+    for i in $(seq 1 "${num_runners}"); do
+        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
+        cd "${RUNNER_DIR}"
+
+        ./config.sh --url https://github.com/"${org}" \
+            --token "${REG_TOKEN}" \
+            --name ${RUNNER_PREFIX}"$i" \
+            --work _work-"${i}" \
+            --unattended \
+            --replace \
+            --no-default-labels \
+            --labels "${RUNNER_LABELS}"
+
+        # -E is used to preserve the environment variables, that way the
+        # GITHUB_ACTIONS_RUNNER_SERVICE_TEMPLATE gets passed to the svc.sh.
+        sudo -E ./svc.sh install
+        sudo ./svc.sh start
+
+        echo -e "${GREEN}[SUCCESS]${RESET} ${RUNNER_PREFIX}$i started successfully."
+    done
+
+    echo -e "${GREEN}[SUCCESS]${RESET} All ${num_runners} runners have been started successfully."
+}
+
+# Function to stop and remove runners
+stop_runners() {
+    local num_active_runners=$1
+
+    echo -e "${BLUE}[INFO]${RESET} Stopping all runners..."
+
+    for i in $(seq 1 "${num_active_runners}"); do
+        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
+        if [ -d "$RUNNER_DIR" ]; then
+            cd "${RUNNER_DIR}"
+            sudo ./svc.sh stop
+            sudo ./svc.sh uninstall
+            cd ..
+            rm -rf "${RUNNER_DIR}"
+            echo -e "${GREEN}[SUCCESS]${RESET} ${RUNNER_PREFIX}$i removed successfully."
+        fi
+    done
+
+    echo -e "${GREEN}[SUCCESS]${RESET} All runners have been stopped and removed."
+}
+
+show_logs() {
+    local num_active_runners=$1
+
+    echo -e "${BLUE}[INFO]${RESET} Showing logs for all active runners..."
+
+    for i in $(seq 1 "${num_active_runners}"); do
+        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
+        if [ -d "$RUNNER_DIR" ]; then
+            SERVICE=$(cat "${RUNNER_DIR}"/.service)
+
+            log_cmd="journalctl -u $SERVICE --no-pager --lines 30"
+            echo -e ""
+            echo -e "${BLUE}[INFO]${RESET} Logs for ${RUNNER_PREFIX}$i"
+            echo -e "Using command: ${YELLOW}$log_cmd${RESET}"
+            echo -e ""
+            eval "${log_cmd}"
+        fi
+    done
+}
+
+show_status() {
+    local num_active_runners=$1
+
+    echo -e "${BLUE}[INFO]${RESET} Showing status for all active runners..."
+
+    for i in $(seq 1 "${num_active_runners}"); do
+        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
+        if [ -d "$RUNNER_DIR" ]; then
+            cd "${RUNNER_DIR}"
+            echo ""
+            echo -e "${BLUE}[INFO]${RESET} status for ${RUNNER_PREFIX}$i"
+            sudo ./svc.sh status
+        fi
+    done
+}
+
+num_active_runners=$(get_num_active_runners)
+
+if [ "$1" == "start" ]; then
+    if [ "${num_active_runners}" -gt 0 ]; then
+        echo -e "${RED}[ERROR]${RESET} Existing runners were found, they need to be stopped first."
+        echo -e "${RED}[ERROR]${RESET} Run $0 stop"
+        exit 0
+    fi
+    shift
+    start_runners "$@"
+elif [ "$1" == "stop" ]; then
+    if [ "${num_active_runners}" -eq 0 ]; then
+        echo -e "${YELLOW}[WARNING]${RESET} No runners found to stop."
+        exit 0
+    fi
+    stop_runners "${num_active_runners}"
+elif [ "$1" == "logs" ]; then
+    if [ "$num_active_runners" -eq 0 ]; then
+        echo -e "${YELLOW}[WARNING]${RESET} No runners found to show logs for."
+        exit 0
+    fi
+    show_logs "${num_active_runners}"
+elif [ "$1" == "status" ]; then
+    if [ "$num_active_runners" -eq 0 ]; then
+        echo -e "${YELLOW}[WARNING]${RESET} No runners found to show status for."
+        exit 0
+    fi
+    show_status "${num_active_runners}"
+else
+    echo -e "${YELLOW}[USAGE]${RESET} $0 <start|stop> [arguments]"
+    echo "Commands:"
+    echo "  start <ORG> <ACCESS_TOKEN> <NUM_RUNNERS>  - Start the specified number of runners."
+    echo ""
+    echo "      Mandatory args:"
+    echo "      - ORG:          GitHub organization name."
+    echo "      - ACCESS_TOKEN: Organization wide token made by organization admin, "
+    echo "                      with 'admin:org' permissions."
+    echo "      - NUM_RUNNERS:  Number of runners to start."
+    echo ""
+    echo "  stop                                      - Stop and remove all active runners."
+    echo ""
+    echo "  logs                                      - Show logs for all active runners."
+    echo "  status                                    - Show service status for all active runners."
+    exit 1
+fi

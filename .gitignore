@@ -43,3 +43,6 @@ share/python-wheels/
 
 #envrc
 .envrc
+
+# Action runners
+actions-runner-*
