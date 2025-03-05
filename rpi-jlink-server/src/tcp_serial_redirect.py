@@ -9,15 +9,16 @@
 # Note this is a 1:1 copy of the source available [here](https://github.com/pyserial/pyserial/blob/master/examples/tcp_serial_redirect.py)
 # This script must be improved in the future to support RTT debugging. The API MUST remain technology agnostic.
 
-import sys
 import socket
+import sys
+import time
+
 import serial
 import serial.threaded
-import time
 
 
 class SerialToNet(serial.threaded.Protocol):
-    """serial->socket"""
+    """serial->socket."""
 
     def __init__(self):
         self.socket = None

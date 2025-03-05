@@ -4,9 +4,8 @@
 ## Set up everything required for PRI JLink server
 ##
 
-if [ $# -ne 1 ]
-then
-    echo "One argument required - the path to the device where test output is printed. For example: \"/dev/ttyACM1\""
+if [ $# -ne 1 ]; then
+    echo 'One argument required - the path to the device where test output is printed. For example: "/dev/ttyACM1"'
     exit 1
 fi
 
@@ -22,9 +21,9 @@ if [ "$ARCHITECTURE" == "armv7l" ]; then
     sudo dpkg -i nrf-command-line-tools_10.16.0_armhf.deb
     rm nrf-command-line-tools_10.16.0_armhf.deb
     # Install J-LINK
-    wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_arm.deb
-    sudo dpkg -i JLink_Linux_V766d_arm.deb
-    rm JLink_Linux_V766d_arm.deb
+    wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V818_arm.deb
+    sudo dpkg -i JLink_Linux_V818_arm.deb
+    rm JLink_Linux_V818_arm.deb
 fi
 
 if [ "$ARCHITECTURE" == "aarch64" ]; then
@@ -32,9 +31,9 @@ if [ "$ARCHITECTURE" == "aarch64" ]; then
     sudo dpkg -i nrf-command-line-tools_10.16.0_arm64.deb
     rm nrf-command-line-tools_10.16.0_arm64.deb
     # Install 64 bit JLink
-    wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_arm64.deb
-    sudo dpkg -i JLink_Linux_V766d_arm64.deb
-    rm JLink_Linux_V766d_arm64.deb
+    wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V818_arm64.deb
+    sudo dpkg -i JLink_Linux_V818_arm64.deb
+    rm JLink_Linux_V818_arm64.deb
 fi
 
 # Install ZeroTier One
@@ -48,11 +47,10 @@ echo "Installing python requirements"
 pip3 install -r requirements.txt || exit 1
 
 # set up udev rules for the connected device
-./udev.sh $DEVICE || exit 1
+./udev.sh "${DEVICE}" || exit 1
 
 # Set up service
 ./service.sh || exit 1
 
 # finish
 echo "Set up complete"
-

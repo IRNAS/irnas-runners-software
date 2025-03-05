@@ -13,7 +13,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 # Update the base packages
 RUN apt-get update -y && apt-get upgrade -y
 
-# Install packages reqired to add LLVM repositories
+# Install packages required to add LLVM repositories
 RUN apt-get install -y  -V wget software-properties-common
 
 # Add LLVM repositories
@@ -31,22 +31,22 @@ RUN apt-get install -y --no-install-recommends \
     && apt-get -y autoremove \
     && rm -rf /var/lib/apt/lists/*
 
-# Create simlink for clang-16 and clang-tidy-16, othwerise Codechecker fails
+# Create simlink for clang-16 and clang-tidy-16, otherwise Codechecker fails
 RUN ln -s /usr/bin/clang-tidy-16 /usr/bin/clang-tidy
 RUN ln -s /usr/bin/clang-16 /usr/bin/clang
 
 # Create a new user
 RUN useradd -m docker
- 
+
 # cd into the user directory, download and unzip the github actions runner
 RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
     && curl -O -L https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz \
-    && tar xzf ./actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz 
+    && tar xzf ./actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz
 
-# Install JLinkExe - Required to run remote Twister tests - version 766d is tested and confirmed to work
-RUN wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V766d_x86_64.deb \
-    && dpkg -i --force-overwrite JLink_Linux_V766d_x86_64.deb \
-    && rm JLink_Linux_V766d_x86_64.deb
+# Install JLinkExe - Required to run remote Twister tests - version 818 is tested and confirmed to work
+RUN wget --post-data "accept_license_agreement=accepted" https://www.segger.com/downloads/jlink/JLink_Linux_V818_x86_64.deb \
+    && dpkg -i --force-overwrite JLink_Linux_V818_x86_64.deb \
+    && rm JLink_Linux_V818_x86_64.deb
 
 # Install some additional dependencies
 RUN chown -R docker ~docker && /home/docker/actions-runner/bin/installdependencies.sh
