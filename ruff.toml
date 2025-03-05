@@ -5,8 +5,8 @@
 # Enable isort (`I`)
 select = ["E4", "E7", "E9", "D", "F", "I"]
 
-# Disable "Missing docstring in public module" (`D100`)
-ignore = ["D100"]
+# Disable various "Missing docstring in ..." warnings
+ignore = ["D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
 
 [lint.pydocstyle]
 convention = "google"

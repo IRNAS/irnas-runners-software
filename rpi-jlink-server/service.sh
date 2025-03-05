@@ -30,7 +30,7 @@ fi
 # Create service file
 echo "Creating service file"
 
-sudo cat > $SERVICE_FILE <<EOF
+sudo tee $SERVICE_FILE <<EOF
 [Unit]
 Description=$DESCRIPTION
 After=network.target
@@ -53,4 +53,3 @@ sudo systemctl enable $SERVICE_NAME
 sudo systemctl start $SERVICE_NAME
 
 echo "Done, service installed and running. The service is called: $SERVICE_NAME"
-
