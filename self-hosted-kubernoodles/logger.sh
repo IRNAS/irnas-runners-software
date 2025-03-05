@@ -37,25 +37,25 @@
 # This function is an implementation detail and **MUST NOT** be called from
 # outside this script (which is possible if the file is sourced).
 __log() {
-  local color instant level
+    local color instant level
 
-  color=${1:?missing required <color> argument}
-  shift
+    color=${1:?missing required <color> argument}
+    shift
 
-  level=${FUNCNAME[1]} # `main` if called from top-level
-  level=${level#log.} # substring after `log.`
-  level=${level^^} # UPPERCASE
+    level=${FUNCNAME[1]} # `main` if called from top-level
+    level=${level#log.}  # substring after `log.`
+    level=${level^^}     # UPPERCASE
 
-  if [[ ! -v "LOG_${level}_DISABLED" ]]; then
-    instant=$(date '+%F %T.%-3N' 2>/dev/null || :)
+    if [[ ! -v "LOG_${level}_DISABLED" ]]; then
+        instant=$(date '+%F %T.%-3N' 2>/dev/null || :)
 
-    # https://no-color.org/
-    if [[ -v NO_COLOR ]]; then
-      printf -- '%s  %s --- %s\n' "$instant" "$level" "$*" 1>&2 || :
-    else
-      printf -- '\033[0;%dm%s  %s --- %s\033[0m\n' "$color" "$instant" "$level" "$*" 1>&2 || :
+        # https://no-color.org/
+        if [[ -v NO_COLOR ]]; then
+            printf -- '%s  %s --- %s\n' "$instant" "$level" "$*" 1>&2 || :
+        else
+            printf -- '\033[0;%dm%s  %s --- %s\033[0m\n' "$color" "$instant" "$level" "$*" 1>&2 || :
+        fi
     fi
-  fi
 }
 
 # To log with a dynamic level use standard Bash capabilities:
@@ -65,9 +65,9 @@ __log() {
 #     "log.$level" message
 #
 # @formatter:off
-log.debug   () { __log 37 "$@"; } # white
-log.notice  () { __log 34 "$@"; } # blue
-log.warning () { __log 33 "$@"; } # yellow
-log.error   () { __log 31 "$@"; } # red
-log.success () { __log 32 "$@"; } # green
+log.debug() { __log 37 "$@"; }   # white
+log.notice() { __log 34 "$@"; }  # blue
+log.warning() { __log 33 "$@"; } # yellow
+log.error() { __log 31 "$@"; }   # red
+log.success() { __log 32 "$@"; } # green
 # @formatter:on
