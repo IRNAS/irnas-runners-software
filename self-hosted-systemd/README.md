@@ -31,6 +31,10 @@ starting and stopping an arbitrary amount of runners. It can also show their sta
 
 1. Run the `./runner_orchestrator help` to learn what commands are available.
 2. You will need to run `./runner_orchestrator start <args>` to start the runners.
+3. Run `./runner_orchestrator stop <ORG> <ACCESS_TOKEN>` to stop the runners, delete their folders
+   and unregister them from the organization. Without the arguments the runners stay listed on
+   GitHub as offline. If a runner fails to stop, the others are still removed; run `stop` again
+   after fixing the cause.
 
 ## Troubleshooting
 

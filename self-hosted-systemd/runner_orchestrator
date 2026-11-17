@@ -32,9 +32,15 @@ Commands:
                           with 'admin:org' permissions.
           - NUM_RUNNERS:  Number of runners to start.
 
-  stop                                      - Stop and remove all active runners.
+  stop [<ORG> <ACCESS_TOKEN>]               - Stop and remove all active runners.
+        Optional args:
+          - ORG, ACCESS_TOKEN: Same as for start. When given, the runners are
+                               also unregistered from the GitHub organization.
+                               Without them they stay listed there as offline.
+
   logs                                      - Show logs for all active runners.
   status                                    - Show service status for all active runners.
+  help                                      - Show this help.
 END
 
 )
@@ -48,8 +54,43 @@ type jq >/dev/null 2>&1 || {
     exit 1
 }
 
-get_num_active_runners() {
-    find "${SCRIPT_DIR}"/actions-runner-* 2>/dev/null | wc -l
+# Prints the existing runner directories, one per line, ordered by runner number.
+#
+# The runners are found by their directories rather than counted, because their numbers do not have
+# to be contiguous, for example after a single runner directory was removed by hand.
+get_runner_dirs() {
+    find "${SCRIPT_DIR}" -mindepth 1 -maxdepth 1 -type d -name 'actions-runner-*' | sort -V
+}
+
+# Prints the runner name for a runner directory, for example self-hosted-runner-3.
+get_runner_name() {
+    echo "${RUNNER_PREFIX}${1##*-}"
+}
+
+# Prints a token for the runners of an organization.
+#
+# Args:
+#   $1: GitHub organization name.
+#   $2: Access token with 'admin:org' permissions.
+#   $3: Token kind, either 'registration-token' or 'remove-token'.
+fetch_token() {
+    local org=$1
+    local access_token=$2
+    local kind=$3
+    local token
+
+    token=$(curl -s -X POST \
+        -H "Authorization: token ${access_token}" \
+        -H "Accept: application/vnd.github+json" \
+        https://api.github.com/orgs/"${org}"/actions/runners/"${kind}" |
+        jq .token --raw-output)
+
+    if [ "$token" == "null" ] || [ -z "$token" ]; then
+        echo -e "${RED}[ERROR]${RESET} Failed to fetch ${kind}. Check your ORG and ACCESS_TOKEN." >&2
+        return 1
+    fi
+
+    echo "${token}"
 }
 
 start_runners() {
@@ -64,17 +105,13 @@ start_runners() {
     local access_token=$2
     local num_runners=$3
 
-    echo -e "${BLUE}[INFO]${RESET} Fetching registration token..."
-    REG_TOKEN=$(curl -s -X POST \
-        -H "Authorization: token ${access_token}" \
-        -H "Accept: application/vnd.github+json" \
-        https://api.github.com/orgs/"${org}"/actions/runners/registration-token |
-        jq .token --raw-output)
-
-    if [ "$REG_TOKEN" == "null" ] || [ -z "$REG_TOKEN" ]; then
-        echo -e "${RED}[ERROR]${RESET} Failed to fetch registration token. Check your ACCESS_TOKEN."
+    if ! [[ "${num_runners}" =~ ^[1-9][0-9]*$ ]]; then
+        echo -e "${RED}[ERROR]${RESET} NUM_RUNNERS must be a positive number, got '${num_runners}'."
         exit 1
     fi
+
+    echo -e "${BLUE}[INFO]${RESET} Fetching registration token..."
+    REG_TOKEN=$(fetch_token "${org}" "${access_token}" registration-token) || exit 1
 
     echo -e "${GREEN}[SUCCESS]${RESET} Successfully retrieved registration token. \
         Setting up ${num_runners} runners..."
@@ -121,105 +158,173 @@ start_runners() {
     echo -e "${GREEN}[SUCCESS]${RESET} All ${num_runners} runners have been started successfully."
 }
 
-# Function to stop and remove runners
+# Stops, uninstalls, optionally unregisters and deletes one runner.
+#
+# Every step checks its own result, because set -e has no effect in a function called from an if
+# condition. A runner whose removal was interrupted earlier can lack svc.sh, its .service file or
+# its .runner config, so each step runs only when the files it needs still exist.
+#
+# Args:
+#   $1: Runner directory.
+#   $2: Remove token, or an empty string to keep the runner registered on GitHub.
+stop_runner() {
+    local runner_dir=$1
+    local remove_token=$2
+    local runner_name
+
+    runner_name=$(get_runner_name "${runner_dir}")
+    echo -e "${BLUE}[INFO]${RESET} Removing ${runner_name}..."
+
+    cd "${runner_dir}" || return 1
+
+    if [ -x ./svc.sh ] && [ -f .service ]; then
+        sudo ./svc.sh stop || return 1
+        sudo ./svc.sh uninstall || return 1
+    else
+        echo -e "${YELLOW}[WARNING]${RESET} ${runner_name} has no installed service, skipping it."
+    fi
+
+    if [ -n "${remove_token}" ]; then
+        if [ -x ./config.sh ] && [ -f .runner ]; then
+            ./config.sh remove --token "${remove_token}" || return 1
+        else
+            echo -e "${YELLOW}[WARNING]${RESET} ${runner_name} has no config, remove it on GitHub by hand."
+        fi
+    fi
+
+    cd "${SCRIPT_DIR}" || return 1
+
+    # Jobs that run Docker containers leave root-owned files in the work folder, so a plain rm fails
+    # and leaves a half-deleted runner behind.
+    sudo rm -rf "${runner_dir}" || return 1
+
+    echo -e "${GREEN}[SUCCESS]${RESET} ${runner_name} removed successfully."
+}
+
+# Stops and removes all runners. A runner that fails to stop does not stop the others.
+#
+# Args:
+#   $1: Optional GitHub organization name.
+#   $2: Optional access token with 'admin:org' permissions.
 stop_runners() {
-    local num_active_runners=$1
+    local remove_token=""
+    local failed=()
+
+    if [ "$#" -eq 2 ]; then
+        echo -e "${BLUE}[INFO]${RESET} Fetching remove token..."
+        remove_token=$(fetch_token "$1" "$2" remove-token) || exit 1
+    elif [ "$#" -eq 0 ]; then
+        echo -e "${YELLOW}[WARNING]${RESET} No ORG and ACCESS_TOKEN given, runners stay registered" \
+            "on GitHub and show as offline."
+    else
+        echo -e "${RED}[ERROR]${RESET} stop command was not given correct number of arguments."
+        echo ""
+        echo -e "${HELP}"
+        exit 1
+    fi
 
     echo -e "${BLUE}[INFO]${RESET} Stopping all runners..."
 
-    for i in $(seq 1 "${num_active_runners}"); do
-        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
-        if [ -d "$RUNNER_DIR" ]; then
-            cd "${RUNNER_DIR}"
-            sudo ./svc.sh stop
-            sudo ./svc.sh uninstall
-            cd ..
-            rm -rf "${RUNNER_DIR}"
-            echo -e "${GREEN}[SUCCESS]${RESET} ${RUNNER_PREFIX}$i removed successfully."
+    for runner_dir in "${RUNNER_DIRS[@]}"; do
+        if ! stop_runner "${runner_dir}" "${remove_token}"; then
+            failed+=("$(get_runner_name "${runner_dir}")")
+            echo -e "${RED}[ERROR]${RESET} Failed to remove ${failed[-1]}, continuing with the rest."
+            cd "${SCRIPT_DIR}"
         fi
     done
+
+    if [ "${#failed[@]}" -gt 0 ]; then
+        echo -e "${RED}[ERROR]${RESET} Failed to remove: ${failed[*]}. Run $0 stop again."
+        exit 1
+    fi
 
     echo -e "${GREEN}[SUCCESS]${RESET} All runners have been stopped and removed."
 }
 
 show_logs() {
-    local num_active_runners=$1
-
     echo -e "${BLUE}[INFO]${RESET} Showing logs for all active runners..."
 
-    for i in $(seq 1 "${num_active_runners}"); do
-        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
-        if [ -d "$RUNNER_DIR" ]; then
-            SERVICE=$(cat "${RUNNER_DIR}"/.service)
+    for runner_dir in "${RUNNER_DIRS[@]}"; do
+        local runner_name
+        runner_name=$(get_runner_name "${runner_dir}")
 
-            log_cmd="journalctl -u $SERVICE --no-pager --lines 30"
-            echo -e ""
-            echo -e "${BLUE}[INFO]${RESET} Logs for ${RUNNER_PREFIX}$i"
-            echo -e "Using command: ${YELLOW}$log_cmd${RESET}"
-            echo -e ""
-            eval "${log_cmd}"
+        echo -e ""
+        echo -e "${BLUE}[INFO]${RESET} Logs for ${runner_name}"
+
+        if [ ! -f "${runner_dir}"/.service ]; then
+            echo -e "${YELLOW}[WARNING]${RESET} ${runner_name} has no installed service."
+            continue
         fi
+
+        SERVICE=$(cat "${runner_dir}"/.service)
+        log_cmd="journalctl -u $SERVICE --no-pager --lines 30"
+        echo -e "Using command: ${YELLOW}$log_cmd${RESET}"
+        echo -e ""
+        eval "${log_cmd}"
     done
 }
 
 show_status() {
-    local num_active_runners=$1
-
     echo -e "${BLUE}[INFO]${RESET} Showing status for all active runners..."
 
-    for i in $(seq 1 "${num_active_runners}"); do
-        RUNNER_DIR="${RUNNER_DIR_PREFIX}"$i
-        if [ -d "$RUNNER_DIR" ]; then
-            cd "${RUNNER_DIR}"
-            echo ""
-            echo -e "${BLUE}[INFO]${RESET} status for ${RUNNER_PREFIX}$i"
-            sudo ./svc.sh status
+    for runner_dir in "${RUNNER_DIRS[@]}"; do
+        local runner_name
+        runner_name=$(get_runner_name "${runner_dir}")
+
+        echo ""
+        echo -e "${BLUE}[INFO]${RESET} status for ${runner_name}"
+
+        if [ ! -x "${runner_dir}"/svc.sh ] || [ ! -f "${runner_dir}"/.service ]; then
+            echo -e "${YELLOW}[WARNING]${RESET} ${runner_name} has no installed service."
+            continue
         fi
+
+        # svc.sh status fails for a stopped service, which must not hide the remaining runners.
+        cd "${runner_dir}"
+        sudo ./svc.sh status || true
     done
 }
 
-num_active_runners=$(get_num_active_runners)
+mapfile -t RUNNER_DIRS < <(get_runner_dirs)
+num_active_runners=${#RUNNER_DIRS[@]}
 
-if [ "$1" == "start" ]; then
+case "$1" in
+start)
     if [ "${num_active_runners}" -gt 0 ]; then
         echo -e "${RED}[ERROR]${RESET} Existing runners were found, they need to be stopped first."
         echo -e "${RED}[ERROR]${RESET} Run $0 stop"
-        exit 0
+        exit 1
     fi
     shift
     start_runners "$@"
-elif [ "$1" == "stop" ]; then
+    ;;
+stop)
     if [ "${num_active_runners}" -eq 0 ]; then
         echo -e "${YELLOW}[WARNING]${RESET} No runners found to stop."
         exit 0
     fi
-    stop_runners "${num_active_runners}"
-elif [ "$1" == "logs" ]; then
+    shift
+    stop_runners "$@"
+    ;;
+logs)
     if [ "$num_active_runners" -eq 0 ]; then
         echo -e "${YELLOW}[WARNING]${RESET} No runners found to show logs for."
         exit 0
     fi
-    show_logs "${num_active_runners}"
-elif [ "$1" == "status" ]; then
+    show_logs
+    ;;
+status)
     if [ "$num_active_runners" -eq 0 ]; then
         echo -e "${YELLOW}[WARNING]${RESET} No runners found to show status for."
         exit 0
     fi
-    show_status "${num_active_runners}"
-else
-    echo -e "${YELLOW}[USAGE]${RESET} $0 <start|stop> [arguments]"
-    echo "Commands:"
-    echo "  start <ORG> <ACCESS_TOKEN> <NUM_RUNNERS>  - Start the specified number of runners."
-    echo ""
-    echo "      Mandatory args:"
-    echo "      - ORG:          GitHub organization name."
-    echo "      - ACCESS_TOKEN: Organization wide token made by organization admin, "
-    echo "                      with 'admin:org' permissions."
-    echo "      - NUM_RUNNERS:  Number of runners to start."
-    echo ""
-    echo "  stop                                      - Stop and remove all active runners."
-    echo ""
-    echo "  logs                                      - Show logs for all active runners."
-    echo "  status                                    - Show service status for all active runners."
+    show_status
+    ;;
+help | -h | --help)
+    echo -e "${HELP}"
+    ;;
+*)
+    echo -e "${HELP}"
     exit 1
-fi
+    ;;
+esac
