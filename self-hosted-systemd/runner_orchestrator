@@ -5,7 +5,7 @@ set -e # Exit immediately if a command exits with a non-zero status
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
 # Hardcoded settings
-RUNNER_VERSION="2.322.0"
+RUNNER_VERSION="2.338.2"
 RUNNER_PREFIX="self-hosted-runner-"
 RUNNER_DIR_PREFIX="${SCRIPT_DIR}"/actions-runner-
 RUNNER_LABELS="self-hosted-systemd"
