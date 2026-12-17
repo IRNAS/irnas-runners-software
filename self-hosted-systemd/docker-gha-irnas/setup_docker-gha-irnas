@@ -1,0 +1,145 @@
+#!/bin/bash
+# Installs and removes the docker-gha-irnas daemon, a Docker daemon used only by the
+# IRNAS runners.
+#
+# Its containers run in gha-irnas.slice, which limits their combined CPU and RAM usage. Containers
+# of the other Docker daemons are not affected.
+
+set -e
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
+
+SLICE_FILE=/etc/systemd/system/gha-irnas.slice
+SERVICE_FILE=/etc/systemd/system/docker-gha-irnas.service
+DAEMON_CONFIG=/etc/docker/daemon-gha-irnas.json
+NETWORK_SCRIPT=/usr/local/sbin/docker-gha-irnas-network
+DATA_ROOT=/var/lib/docker-gha-irnas
+SOCKET=/run/docker-gha-irnas.sock
+
+RED="\e[31m"
+GREEN="\e[32m"
+YELLOW="\e[33m"
+BLUE="\e[34m"
+RESET="\e[0m"
+
+HELP=$(
+    cat <<-END
+${YELLOW}[USAGE]${RESET} $0 <command> [arguments]
+Commands:
+  install <MEMORY_MAX> <CPUS> - Install and start the docker-gha-irnas daemon.
+        Mandatory args:
+
+          - MEMORY_MAX: RAM that all runner containers together may use, e.g. 12G.
+          - CPUS:       CPU cores that all runner containers together may use, e.g. 4.
+
+        Run it again to change the limits.
+
+  uninstall                   - Stop and remove the docker-gha-irnas daemon. Its images are kept in
+                                ${DATA_ROOT}.
+  status                      - Show the daemon status and the current usage of the slice.
+  help                        - Show this help.
+END
+)
+
+install_docker_gha_irnas() {
+    if [ "$#" -ne 2 ]; then
+        echo -e "${RED}[ERROR]${RESET} install command was not given correct number of arguments."
+        echo ""
+        echo -e "${HELP}"
+        exit 1
+    fi
+
+    local memory_max=$1
+    local cpus=$2
+
+    if ! [[ ${memory_max} =~ ^[1-9][0-9]*[KMGT]$ ]]; then
+        echo -e "${RED}[ERROR]${RESET} MEMORY_MAX must be a number with a K, M, G or T suffix, got '${memory_max}'."
+        exit 1
+    fi
+    if ! [[ ${cpus} =~ ^[1-9][0-9]*$ ]]; then
+        echo -e "${RED}[ERROR]${RESET} CPUS must be a positive number, got '${cpus}'."
+        exit 1
+    fi
+    if [ "${cpus}" -gt "$(nproc)" ]; then
+        echo -e "${YELLOW}[WARNING]${RESET} CPUS (${cpus}) is larger than the number of cores ($(nproc))."
+    fi
+    if ! systemctl is-active --quiet containerd.service; then
+        echo -e "${RED}[ERROR]${RESET} containerd.service is not running, install Docker first."
+        exit 1
+    fi
+
+    echo -e "${BLUE}[INFO]${RESET} Installing gha-irnas.slice: MemoryMax=${memory_max}, ${cpus} CPUs..."
+    # systemd counts 100% as one full core.
+    sudo tee "${SLICE_FILE}" >/dev/null <<-END
+[Unit]
+Description=Containers of the IRNAS GitHub Actions runners
+
+[Slice]
+MemoryMax=${memory_max}
+CPUQuota=$((cpus * 100))%
+END
+
+    echo -e "${BLUE}[INFO]${RESET} Installing docker-gha-irnas daemon..."
+    sudo install -D -m 644 "${SCRIPT_DIR}"/daemon-gha-irnas.json "${DAEMON_CONFIG}"
+    sudo install -D -m 755 "${SCRIPT_DIR}"/docker-gha-irnas-network "${NETWORK_SCRIPT}"
+    sudo install -D -m 644 "${SCRIPT_DIR}"/docker-gha-irnas.service "${SERVICE_FILE}"
+
+    sudo systemctl daemon-reload
+    sudo systemctl enable docker-gha-irnas.service
+    sudo systemctl restart docker-gha-irnas.service
+
+    echo -e "${BLUE}[INFO]${RESET} Checking that containers get network access and land in the slice..."
+    local cgroup
+    # Containers get a private cgroup namespace by default, in which their cgroup always reads as
+    # "0::/". The host cgroup namespace shows the real path.
+    cgroup=$(sudo docker -H unix://"${SOCKET}" run --rm --cgroupns=host busybox \
+        sh -c 'wget -q -O /dev/null https://github.com && cat /proc/self/cgroup')
+    if [[ ${cgroup} != *gha-irnas.slice* ]]; then
+        echo -e "${RED}[ERROR]${RESET} Test container is not in gha-irnas.slice, its cgroup is: ${cgroup}"
+        exit 1
+    fi
+
+    echo -e "${GREEN}[SUCCESS]${RESET} docker-gha-irnas daemon is running on ${SOCKET}."
+    echo -e "${BLUE}[INFO]${RESET} A runner uses it when its .env file contains: DOCKER_HOST=unix://${SOCKET}"
+    echo -e "${BLUE}[INFO]${RESET} Restart a runner after changing its .env file."
+}
+
+uninstall_docker_gha_irnas() {
+    echo -e "${BLUE}[INFO]${RESET} Removing docker-gha-irnas daemon..."
+
+    if systemctl cat docker-gha-irnas.service >/dev/null 2>&1; then
+        sudo systemctl disable --now docker-gha-irnas.service
+    fi
+    sudo rm -f "${SERVICE_FILE}" "${SLICE_FILE}" "${DAEMON_CONFIG}" "${NETWORK_SCRIPT}"
+    sudo systemctl daemon-reload
+
+    echo -e "${GREEN}[SUCCESS]${RESET} docker-gha-irnas daemon removed."
+    echo -e "${BLUE}[INFO]${RESET} Its images and containers are still in ${DATA_ROOT}, delete it with: sudo rm -rf ${DATA_ROOT}"
+    echo -e "${BLUE}[INFO]${RESET} Runners that still use it must be restarted with runner_orchestrator stop and start."
+}
+
+status_docker_gha_irnas() {
+    systemctl status docker-gha-irnas.service --no-pager || true
+    echo ""
+    systemctl status gha-irnas.slice --no-pager || true
+}
+
+case "$1" in
+install)
+    shift
+    install_docker_gha_irnas "$@"
+    ;;
+uninstall)
+    uninstall_docker_gha_irnas
+    ;;
+status)
+    status_docker_gha_irnas
+    ;;
+help | -h | --help)
+    echo -e "${HELP}"
+    ;;
+*)
+    echo -e "${HELP}"
+    exit 1
+    ;;
+esac

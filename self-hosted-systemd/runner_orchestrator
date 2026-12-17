@@ -21,6 +21,11 @@ RESET="\e[0m"
 # The set variable is used by the svc.sh script.
 export GITHUB_ACTIONS_RUNNER_SERVICE_TEMPLATE=${SCRIPT_DIR}/custom.actions.runner.service.template
 
+# Socket of the docker-gha-irnas daemon, see docker-gha-irnas/setup_docker-gha-irnas. When it is
+# installed, the runners use it instead of the main Docker daemon, so their containers are limited
+# by gha-irnas.slice.
+DOCKER_GHA_HOST="unix:///run/docker-gha-irnas.sock"
+
 HELP=$(
     cat <<-END
 ${YELLOW}[USAGE]${RESET} $0 <command> [arguments]
@@ -105,9 +110,25 @@ start_runners() {
     local access_token=$2
     local num_runners=$3
 
-    if ! [[ "${num_runners}" =~ ^[1-9][0-9]*$ ]]; then
+    if ! [[ ${num_runners} =~ ^[1-9][0-9]*$ ]]; then
         echo -e "${RED}[ERROR]${RESET} NUM_RUNNERS must be a positive number, got '${num_runners}'."
         exit 1
+    fi
+
+    # A docker-gha-irnas daemon that is installed but not running would make the Docker jobs of the
+    # runners fail, so refuse to start.
+    local use_docker_gha=false
+    if systemctl cat docker-gha-irnas.service >/dev/null 2>&1; then
+        if ! systemctl is-active --quiet docker-gha-irnas.service; then
+            echo -e "${RED}[ERROR]${RESET} docker-gha-irnas.service is installed but not running."
+            echo -e "${RED}[ERROR]${RESET} Start it with: sudo systemctl start docker-gha-irnas.service"
+            exit 1
+        fi
+        use_docker_gha=true
+        echo -e "${BLUE}[INFO]${RESET} docker-gha-irnas daemon found, runners will use ${DOCKER_GHA_HOST}."
+    else
+        echo -e "${YELLOW}[WARNING]${RESET} docker-gha-irnas daemon is not installed, containers started by"
+        echo -e "${YELLOW}[WARNING]${RESET} the runners will not be limited. See docker-gha-irnas/setup_docker-gha-irnas."
     fi
 
     echo -e "${BLUE}[INFO]${RESET} Fetching registration token..."
@@ -146,6 +167,11 @@ start_runners() {
             --replace \
             --no-default-labels \
             --labels "${RUNNER_LABELS}"
+
+        # The runner loads .env at startup and passes it to the docker commands it and its jobs run.
+        if [ "${use_docker_gha}" = true ]; then
+            echo "DOCKER_HOST=${DOCKER_GHA_HOST}" >>.env
+        fi
 
         # -E is used to preserve the environment variables, that way the
         # GITHUB_ACTIONS_RUNNER_SERVICE_TEMPLATE gets passed to the svc.sh.

@@ -1,0 +1,28 @@
+[Unit]
+Description=Docker daemon for the IRNAS GitHub Actions runners
+Documentation=https://docs.docker.com/engine/daemon/
+After=network-online.target containerd.service docker.service
+Wants=network-online.target
+Requires=containerd.service
+
+[Service]
+Type=notify
+# The daemon itself stays outside of gha-irnas.slice, so that runaway jobs cannot get it killed by
+# the out-of-memory killer. Only the containers go into the slice, see cgroup-parent in
+# daemon-gha-irnas.json.
+ExecStartPre=/usr/local/sbin/docker-gha-irnas-network up
+ExecStart=/usr/bin/dockerd --config-file /etc/docker/daemon-gha-irnas.json --containerd=/run/containerd/containerd.sock
+ExecReload=/bin/kill -s HUP $MAINPID
+ExecStopPost=/usr/local/sbin/docker-gha-irnas-network down
+TimeoutStartSec=0
+Restart=always
+RestartSec=2
+LimitNOFILE=infinity
+LimitNPROC=infinity
+TasksMax=infinity
+Delegate=yes
+KillMode=process
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

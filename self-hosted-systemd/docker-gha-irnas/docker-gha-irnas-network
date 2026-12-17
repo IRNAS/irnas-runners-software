@@ -1,0 +1,84 @@
+#!/bin/bash
+# Sets up and tears down the network of the docker-gha-irnas daemon.
+#
+# The docker-gha-irnas daemon runs with iptables disabled, so that it does not fight the other Docker
+# daemons on the server over the iptables chains they manage. This script does the networking that
+# the daemon would otherwise do itself:
+#
+# - Creates the gha-irnas0 bridge, which the daemon uses as its default bridge network. Two daemons
+#   cannot share a bridge.
+# - Masquerades traffic leaving the docker-gha-irnas networks, so containers can reach the internet.
+# - Accepts forwarded traffic of the docker-gha-irnas networks. The main Docker daemon sets the
+#   policy of the FORWARD chain to DROP, which would otherwise drop it.
+#
+# The addresses must match daemon-gha-irnas.json: the bridge lives in 10.253.0.0/24 and the networks
+# that jobs create are allocated from 10.252.0.0/16. 10.252.0.0/15 covers both. The BBraun runners
+# use 10.250.0.0/15 on the same server, so the two ranges must not overlap.
+#
+# Usage: docker-gha-irnas-network up|down
+
+set -euo pipefail
+
+BRIDGE=gha-irnas0
+BRIDGE_ADDRESS=10.253.0.1/24
+SUBNET=10.252.0.0/15
+
+# Each rule is: <table> <chain> <rule arguments...>
+RULES=(
+    "nat POSTROUTING -s ${SUBNET} ! -d ${SUBNET} -j MASQUERADE"
+    "filter FORWARD -s ${SUBNET} -j ACCEPT"
+    "filter FORWARD -d ${SUBNET} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT"
+)
+
+# Adds an iptables rule at the top of its chain, unless it is already there.
+add_rule() {
+    local table=$1 chain=$2
+    shift 2
+    if ! iptables -w -t "${table}" -C "${chain}" "$@" 2>/dev/null; then
+        iptables -w -t "${table}" -I "${chain}" 1 "$@"
+    fi
+}
+
+# Deletes an iptables rule, if it exists.
+delete_rule() {
+    local table=$1 chain=$2
+    shift 2
+    while iptables -w -t "${table}" -C "${chain}" "$@" 2>/dev/null; do
+        iptables -w -t "${table}" -D "${chain}" "$@"
+    done
+}
+
+up() {
+    if ! ip link show "${BRIDGE}" >/dev/null 2>&1; then
+        ip link add "${BRIDGE}" type bridge
+    fi
+    ip addr replace "${BRIDGE_ADDRESS}" dev "${BRIDGE}"
+    ip link set "${BRIDGE}" up
+
+    sysctl -q -w net.ipv4.ip_forward=1
+
+    for rule in "${RULES[@]}"; do
+        # shellcheck disable=SC2086 # The rule must be split into words.
+        add_rule ${rule}
+    done
+}
+
+down() {
+    for rule in "${RULES[@]}"; do
+        # shellcheck disable=SC2086 # The rule must be split into words.
+        delete_rule ${rule}
+    done
+
+    if ip link show "${BRIDGE}" >/dev/null 2>&1; then
+        ip link delete "${BRIDGE}"
+    fi
+}
+
+case "${1:-}" in
+up) up ;;
+down) down ;;
+*)
+    echo "Usage: $0 up|down" >&2
+    exit 1
+    ;;
+esac

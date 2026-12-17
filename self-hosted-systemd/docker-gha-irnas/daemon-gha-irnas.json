@@ -1,0 +1,15 @@
+{
+  "hosts": ["unix:///run/docker-gha-irnas.sock"],
+  "group": "docker",
+  "data-root": "/var/lib/docker-gha-irnas",
+  "exec-root": "/run/docker-gha-irnas",
+  "pidfile": "/run/docker-gha-irnas.pid",
+  "containerd-namespace": "docker-gha-irnas",
+  "containerd-plugins-namespace": "docker-gha-irnas-plugins",
+  "bridge": "gha-irnas0",
+  "default-address-pools": [{ "base": "10.252.0.0/16", "size": 24 }],
+  "iptables": false,
+  "ip6tables": false,
+  "cgroup-parent": "gha-irnas.slice",
+  "live-restore": true
+}
